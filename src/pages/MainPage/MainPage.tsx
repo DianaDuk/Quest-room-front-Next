@@ -2,11 +2,15 @@
 
 import { Box, Text, Button, Image, Flex, Divider } from "@chakra-ui/react";
 import QuestCard from "@/components/QuestCard";
-import { useState } from "react";
-import { useQuests, type Quest } from "@/app/api/QuestAPI";
+import { useState, useEffect } from "react";
+import { getQuests} from "@/app/server/quest-actions";
+import { Quest } from "@/types/quest";
 
 const MainPage = () => {
   const [activeFilter, setActiveFilter] = useState<string>("все квесты");
+  const [quests, setQuests] = useState<Quest[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const filters = [
     { title: "Все квесты", value: "все квесты", img: "/all-quests.svg" },
@@ -17,14 +21,35 @@ const MainPage = () => {
     { title: "Sci-fi", value: "sci-fi", img: "/scifi.svg" },
   ];
 
-  const { data: quests, isLoading, error } = useQuests(activeFilter);
+   useEffect(() => {
+    const loadQuests = async () => {
+      try {
+        setLoading(true);
+        const data = await getQuests(activeFilter); 
+        setQuests(data);
+      } catch (err: any) {
+        setError(err.message || "Ошибка при загрузке квестов");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadQuests();
+  }, [activeFilter]);
 
   const handleCategoryClick = (category: string) => {
     setActiveFilter(category);
   };
 
-  if (isLoading) return <Text>Loading...</Text>;
-  if (error) return <Text>Error loading quest</Text>;
+  const filteredQuests =
+    activeFilter === "все квесты"
+      ? quests
+      : quests.filter(
+          (q) => q.category.toLowerCase() === activeFilter.toLowerCase()
+        );
+
+  if (loading) return <Text>Loading...</Text>;
+  if (error) return <Text>{error}</Text>;
 
   return (
     <Flex direction="column" align="center">
@@ -59,7 +84,7 @@ const MainPage = () => {
 
       <Flex justify="center" py={40}>
         <Flex wrap="wrap" gap={6} maxW="1082px" w="100%" justify="center">
-          {quests?.map((quest) => (
+          {filteredQuests?.map((quest) => (
             <QuestCard
               key={quest.id}
               title={quest.title}
@@ -67,6 +92,7 @@ const MainPage = () => {
               level={quest.level}
               img={quest.image}
               id={quest.id}
+              amount={quest.amount}
             />
           ))}
         </Flex>

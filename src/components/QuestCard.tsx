@@ -9,9 +9,10 @@ interface QuestCardProps {
   people: string;
   level: string;
   img: string; 
+  amount: number;
 }
 
-const QuestCard = ({ id, title, people, level, img }: QuestCardProps) => {
+const QuestCard = ({ id, title, people, level, img, amount }: QuestCardProps) => {
   const router = useRouter();
 
   return (
@@ -46,6 +47,10 @@ const QuestCard = ({ id, title, people, level, img }: QuestCardProps) => {
         <Text fontWeight="bold" fontSize="2xl" color="white">
           {title}
         </Text>
+
+        <Text color="orange.300" fontWeight="bold">
+            {amount} грн
+          </Text>
 
         <Flex mt="10px" align="center" gap="10px" color="white">
           <Flex align="center" gap="7px">

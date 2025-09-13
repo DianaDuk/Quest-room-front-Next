@@ -13,7 +13,8 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useSendResetEmail, useResetPassword } from "@/app/api/AuthAPI";
+import { useSendResetEmail, useResetPassword } from "@/app/server/auth-actions";
+import { useState } from "react";
 
 const emailSchema = z.object({
   email: z.string().email({ message: "Введите корректный email" }),
@@ -47,37 +48,22 @@ const ResetPasswordPage : React.FC<ResetPasswordProps> = ({ token }) => {
     resolver: zodResolver(passwordSchema),
   });
 
-  const sendEmailMutation = useSendResetEmail();
-  const resetPasswordMutation = useResetPassword();
+const onSubmitEmail = async (data: EmailFormData) => {
+    try {
+      await useSendResetEmail(data.email);
+      alert("Письмо отправлено. Проверьте почту.");
+    } catch (error) {
+      alert("Произошла ошибка. Попробуйте позже.");
+    }
+  };
 
-  const onSubmit = (data: EmailFormData | PasswordFormData) => {
-    if (!token) {
-      const { email } = data as EmailFormData;
-      sendEmailMutation.mutate(
-        { email },
-        {
-          onSuccess: () => {
-            alert("Письмо отправлено. Проверьте почту.");
-          },
-          onError: () => {
-            alert("Произошла ошибка. Попробуйте позже.");
-          },
-        }
-      );
-    } else {
-      const { password } = data as PasswordFormData;
-      resetPasswordMutation.mutate(
-        { password, token: token as string },
-        {
-          onSuccess: () => {
-            alert("Пароль успешно обновлён");
-            router.push("/");
-          },
-          onError: () => {
-            alert("Ошибка при обновлении пароля");
-          },
-        }
-      );
+  const onSubmitPassword = async (data: PasswordFormData) => {
+    try {
+      await useResetPassword(data.password, token as string);
+      alert("Пароль успешно обновлён");
+      router.push("/");
+    } catch (error) {
+      alert("Ошибка при обновлении пароля");
     }
   };
 
@@ -97,8 +83,8 @@ const ResetPasswordPage : React.FC<ResetPasswordProps> = ({ token }) => {
       <form
         onSubmit={
           token
-            ? passwordForm.handleSubmit(onSubmit)
-            : emailForm.handleSubmit(onSubmit)
+            ? passwordForm.handleSubmit(onSubmitPassword)
+            : emailForm.handleSubmit(onSubmitEmail)
         }
       >
         {!token ? (

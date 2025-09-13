@@ -18,13 +18,18 @@ import {
   Checkbox,
   useDisclosure,
   Flex,
-  Divider
+  Divider,
+  Stack
 } from "@chakra-ui/react";
-import { useParams } from "next/navigation";
-import { useQuest } from "@/app/api/QuestAPI";
+import { getQuestById } from "@/app/server/quest-actions";
+import { createOrder, getBookedSlots } from "@/app/server/order-actions";
+import { Quest } from "@/types/quest";
+import { useEffect, useState } from "react";
 import { useForm, type SubmitHandler } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
+import DatePicker from "react-datepicker";
+import "react-datepicker/dist/react-datepicker.css"
 
 const formSchema = z.object({
   name: z.string().min(2, { message: "Имя должно содержать минимум 2 символа" }),
@@ -43,7 +48,13 @@ interface QuestPageProps {
 
 const QuestPage = ({ questId }: QuestPageProps) => {
   const { isOpen, onOpen, onClose } = useDisclosure();
-  const { data: quest, isLoading, error } = useQuest(Number(questId));
+  const [quest, setQuest] = useState<Quest | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const [selectedDate, setSelectedDate] = useState<Date | null>(null);
+  const [selectedTime, setSelectedTime] = useState<string | null>(null);
+  const [bookedSlots, setBookedSlots] = useState<string[]>([]);
 
   const {
     register,
@@ -53,13 +64,68 @@ const QuestPage = ({ questId }: QuestPageProps) => {
     resolver: zodResolver(formSchema)
   });
 
-  const onSubmit: SubmitHandler<FormData> = (data) => {
-    console.log("Данные для отправки:", data);
-    // Здесь добавь POST-запрос на бэкенд
-    onClose();
+  const timeSlots = ["11:30", "13:30", "15:30", "17:30", "19:30", "21:30"];
+
+  const isSlotBooked = (slot: string): boolean => {
+    if(!selectedDate) return false;
+    const [hours, minutes] = slot.split(":").map(Number);
+    const slotDate = new Date(selectedDate);
+    slotDate.setHours(hours, minutes, 0, 0);
+    return bookedSlots.some(
+      (booked) => new Date(booked).getTime() === slotDate.getTime()
+    );
   };
 
-  if (isLoading) return <Text>Loading...</Text>;
+  const onSubmit: SubmitHandler<FormData> = async(data) => {
+    if(!selectedDate || !selectedTime) {
+      alert("Выберите дату и время");
+      return;
+    }
+ 
+    const [hours, minutes] = selectedTime.split(":").map(Number);
+    const bookingDate = new Date(selectedDate);
+    bookingDate.setHours(hours, minutes, 0, 0);
+
+    try {
+    await createOrder({
+      questId: Number(questId),
+      participants: data.participants,
+      bookingDate,
+      name: data.name,
+      phone: data.phone,
+    });
+    alert("Бронь успешно создана!");
+    onClose();
+  } catch (err: any) {
+    alert(err.message);
+  }
+};
+
+    useEffect(() => {
+    const loadQuest = async () => {
+      try {
+        setLoading(true);
+        const data = await getQuestById(questId);
+        setQuest(data);
+      } catch (err: any) {
+        setError(err.message || "Ошибка загрузки квеста");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadQuest();
+  }, [questId]);
+
+   useEffect(() => {
+    if (selectedDate) {
+      getBookedSlots(Number(questId), selectedDate.toISOString().split("T")[0])
+        .then(setBookedSlots)
+        .catch(() => alert("Ошибка при загрузке слотов"));
+    }
+  }, [selectedDate, questId]);
+
+  if (loading) return <Text>Loading...</Text>;
   if (error) return <Text>Error loading quest</Text>;
   if (!quest) return <Text>No quest found</Text>;
 
@@ -109,6 +175,16 @@ const QuestPage = ({ questId }: QuestPageProps) => {
           {quest.description}
         </Text>
 
+        <Stack direction="row" align="center" justify="space-between" w="100%" mb="16px">
+      <Box>
+        <Text fontSize="14px" color="gray.300">
+          Цена
+        </Text>
+        <Text fontWeight="700" fontSize="20px" color="orange.300">
+         {quest.amount} грн
+        </Text>
+      </Box>
+
         <Button
           onClick={onOpen}
           bg="#F28A0F"
@@ -122,6 +198,7 @@ const QuestPage = ({ questId }: QuestPageProps) => {
         >
           Забронировать
         </Button>
+        </Stack>
       </Flex>
 
       {/* Модальное окно */}
@@ -130,7 +207,7 @@ const QuestPage = ({ questId }: QuestPageProps) => {
         <ModalContent
           bg="#1F1D1D"
           w="480px"
-          h="656px"
+          h="900px"
           maxW="500px"
           p="40px"
           borderRadius="none"
@@ -187,7 +264,7 @@ const QuestPage = ({ questId }: QuestPageProps) => {
                 )}
               </FormControl>
 
-              <FormControl mb="52px">
+              <FormControl mb="32px">
                 <FormLabel fontSize="15px" mb="10px" color="white">
                   Количество участников
                 </FormLabel>
@@ -207,7 +284,65 @@ const QuestPage = ({ questId }: QuestPageProps) => {
                 )}
               </FormControl>
 
-              <ModalFooter p="0" justifyContent="center" mb="28px">
+              <FormControl mb="32px">
+                <FormLabel fontSize="15px" mb="5px" color="white">
+                   Дата бронирования
+                </FormLabel>
+                <Box>
+                  <DatePicker 
+                  selected={selectedDate}
+                  onChange={(date:Date | null) => {
+                    setSelectedDate(date);
+                    setSelectedTime(null);
+                  }}
+                  dateFormat="dd.MM.yyyy"
+                  minDate={new Date()}
+                  placeholderText="Выберите дату"
+                  className="date-picker-input"
+                  />
+                </Box>
+              </FormControl>
+
+              <FormControl mb="40px">
+                <FormLabel fontSize="15px" mb="10px" color="white">
+                  Время
+                </FormLabel>
+                <Flex gap={2} flexWrap="wrap">
+                  {timeSlots.map((slot) => {
+                    const booked = isSlotBooked(slot);
+                    return (
+                      <Button
+                        key={slot}
+                        onClick={() => !booked && setSelectedTime(slot)}
+                        isDisabled={booked}
+                        bg={
+                          selectedTime === slot
+                            ? "#F28A0F"
+                            : booked
+                            ? "gray.600"
+                            : "gray.700"
+                        }
+                        color="white"
+                        _hover={{ bg: booked ? "gray.600" : "#e07d0d" }}
+                        borderRadius="8px"
+                        size="sm"
+                      >
+                        {slot}
+                      </Button>
+                    );
+                  })}
+                </Flex>
+              </FormControl>
+
+              <Box mb={50} p={3} bg="#0f0f0f" borderRadius="6px">
+                  <Text fontSize="14px" color="gray.300">Стоимость</Text>
+                <Flex justify="space-between" align="center" mt="6px">
+                  <Text>Цена за бронирование:</Text>
+                  <Text fontWeight="700" color="orange.300">{quest.amount} грн</Text>
+                </Flex>
+              </Box>
+
+              <ModalFooter p="0" justifyContent="center" mb="52px">
                 <Button
                   type="submit"
                   bg="#F28A0F"

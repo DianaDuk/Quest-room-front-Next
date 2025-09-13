@@ -18,6 +18,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import LoginModal from "./LoginModal";
 import RegisterModal from "./RegisterModal";
+import { fetchUserData } from "@/app/server/profile-actions";
 
 
 const Header = () => {
@@ -26,9 +27,16 @@ const Header = () => {
   const [modal, setModal] = useState<"login" | "register" | null>(null);
   const [userName, setUserName] = useState<string | null>(null);
 
+  const fetchUser = async () => {
+    try {
+      setUserName(localStorage.getItem("userName"));
+    } catch (error) {
+      console.log(error)
+    }
+  }
+
   useEffect(() => {
-    const name = localStorage.getItem("userName");
-    if (name) setUserName(name);
+    fetchUser()
   }, []);
 
   const logout = () => {
@@ -39,7 +47,9 @@ const Header = () => {
   };
 
   const handleLoginSuccess = (name: string) => {
-    setUserName(name);
+    localStorage.setItem("userName", name);
+    fetchUser()
+    setUserName(name)
     setModal(null);
   };
 
@@ -117,6 +127,9 @@ const Header = () => {
                 <Image src="/person.svg" alt="Person svg" width={24} height={24} />
               </MenuButton>
               <MenuList bg="#141414" borderColor="#333">
+                <MenuItem bg="#141414" color="white" onClick={() => router.push("/profile")}>
+                  Профиль
+                </MenuItem>
                 <MenuItem bg="#141414" color="white" onClick={logout}>
                   Выйти
                 </MenuItem>

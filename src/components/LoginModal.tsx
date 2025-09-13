@@ -18,7 +18,7 @@ import {
   ModalOverlay,
   Text,
 } from "@chakra-ui/react";
-import { useLogin } from "@/app/api/AuthAPI"; 
+import { useLogin } from "@/app/server/auth-actions"; 
 import { useRouter } from "next/navigation";
 
 interface ModalProps {
@@ -44,7 +44,6 @@ const LoginModal = ({
   onLoginSuccess,
 }: ModalProps) => {
   const router = useRouter();
-  const loginMutation = useLogin();
 
   const {
     register,
@@ -57,12 +56,9 @@ const LoginModal = ({
 
   const onSubmit: SubmitHandler<FormData> = async (data) => {
     try {
-      const response = await loginMutation.mutateAsync(data);
+      const loggedUser = await useLogin(data);
 
-      localStorage.setItem("token", response.access_token);
-      localStorage.setItem("userName", response.user.name);
-
-      onLoginSuccess(response.user.name);
+      onLoginSuccess(loggedUser.name);
 
       alert("Вы успешно вошли!");
       onClose();
@@ -181,6 +177,25 @@ const LoginModal = ({
                 border="none"
               >
                 Войти
+              </Button>
+
+              <Button
+                bgColor="#2B2A2A"
+                color="white"
+                _hover={{ bg: "#444" }}
+                maxW="219px"
+                w="100%"
+                fontSize="12px"
+                fontWeight="600"
+                textTransform="uppercase"
+                borderRadius="65px"
+                border="1px solid #F28A0F"
+                onClick={() => {
+                  onClose();
+                  router.push("/verify-reset-sms");
+                }}
+              >
+                Войти по телефону
               </Button>
 
               <Text

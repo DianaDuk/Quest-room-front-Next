@@ -19,7 +19,7 @@ import {
 import { useForm, type SubmitHandler } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRegister } from "@/app/api/AuthAPI";
+import { useRegister } from "@/app/server/auth-actions";
 
 interface ModalProps {
   isOpen: boolean;
@@ -33,7 +33,9 @@ const formSchema = z.object({
   email: z.string().email({ message: "Введите корректный email" }),
   phone: z
     .string()
-    .regex(/^\+?\d{10,15}$/, { message: "Введите корректный номер телефона" }),
+    .regex(/^\+?\d{10,15}$/, { message: "Введите корректный номер телефона" })
+    .optional()
+    .or(z.literal("")),
   password: z.string().min(6, { message: "Пароль должен содержать минимум 6 символов" }),
   agree: z.literal(true, { message: "Вы должны согласиться с условиями" }),
 });
@@ -41,7 +43,6 @@ const formSchema = z.object({
 type FormData = z.output<typeof formSchema>;
 
 const RegisterModal = ({ isOpen, onClose, onSwitchToLogin }: ModalProps) => {
-  const registerMutation = useRegister();
 
   const {
     register,
@@ -52,22 +53,19 @@ const RegisterModal = ({ isOpen, onClose, onSwitchToLogin }: ModalProps) => {
     resolver: zodResolver(formSchema),
   });
 
-  const onSubmit: SubmitHandler<FormData> = (data) => {
-    registerMutation.mutate(data, {
-      onSuccess: () => {
-        alert("Вы успешно зарегистрированы!");
-        onClose();
-      },
-      onError: (error: any) => {
-        const message =
-          error?.message || "Произошла ошибка регистрации. Попробуйте ещё раз.";
-        if (message.toLowerCase().includes("email")) {
-          setError("email", { type: "server", message });
-        } else {
-          alert(message);
-        }
-      },
-    });
+  const onSubmit: SubmitHandler<FormData> = async(data) => {
+    try {
+    const message = await useRegister(data);
+    alert(message);
+    onClose();
+   } catch (error: any) {
+     const message = error?.message || "Произошла ошибка регистрации. Попробуйте ещё раз.";
+    if (message.toLowerCase().includes("email")) {
+     setError("email", { type: "server", message });
+     } else {
+     alert(message);
+   }
+   }
   };
 
   return (
@@ -160,27 +158,6 @@ const RegisterModal = ({ isOpen, onClose, onSwitchToLogin }: ModalProps) => {
               )}
             </FormControl>
 
-            {/* Телефон */}
-            <FormControl mb="32px">
-              <FormLabel fontSize="15px" mb="10px" color="#FFFFFF">
-                Контактный телефон
-              </FormLabel>
-              <Input
-                {...register("phone")}
-                placeholder="Телефон"
-                type="tel"
-                borderRadius="0"
-                border="1px solid #ddd"
-                p="15px"
-                color="#FFFFFF"
-              />
-              {errors.phone && (
-                <Text color="red.400" fontSize="sm" mt="5px">
-                  {errors.phone.message}
-                </Text>
-              )}
-            </FormControl>
-
             {/* Пароль */}
             <FormControl mb="32px">
               <FormLabel fontSize="15px" mb="10px" color="#FFFFFF">
@@ -198,6 +175,27 @@ const RegisterModal = ({ isOpen, onClose, onSwitchToLogin }: ModalProps) => {
               {errors.password && (
                 <Text color="red.400" fontSize="sm" mt="5px">
                   {errors.password.message}
+                </Text>
+              )}
+            </FormControl>
+
+            {/* Телефон */}
+            <FormControl mb="32px">
+              <FormLabel fontSize="15px" mb="10px" color="#FFFFFF">
+                Контактная информация
+              </FormLabel>
+              <Input
+                {...register("phone")}
+                placeholder="Телефон"
+                type="tel"
+                borderRadius="0"
+                border="1px solid #ddd"
+                p="15px"
+                color="#FFFFFF"
+              />
+              {errors.phone && (
+                <Text color="red.400" fontSize="sm" mt="5px">
+                  {errors.phone.message}
                 </Text>
               )}
             </FormControl>

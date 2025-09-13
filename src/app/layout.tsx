@@ -4,8 +4,6 @@ import { ChakraProvider, Box } from "@chakra-ui/react";
 import "./globals.css";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
-import QueryProvider from "./providers/QueryProviders";
-
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -27,7 +25,6 @@ return (
     <html lang="en">
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
         <ChakraProvider>
-          <QueryProvider>
           <Box display="flex" flexDirection="column" minH="100vh">
             <Header />
             <Box as="main" flex="1">
@@ -35,7 +32,6 @@ return (
             </Box>
             <Footer />
           </Box>
-          </QueryProvider>
         </ChakraProvider>
       </body>
     </html>

@@ -1,9 +1,10 @@
 import QuestPage from "@/pages/QuestPage/QuestPage";
 
 interface Props {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }
 
-export default function Quest({ params }: Props) {
-  return <QuestPage questId={params.id} />;
+export default async function Quest({ params }: Props) {
+  const {id} = await params;
+  return <QuestPage questId={id} />;
 }
